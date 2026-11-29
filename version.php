@@ -26,7 +26,7 @@
 defined('MOODLE_INTERNAL') || die;
 
 $plugin->component = 'filter_peertube';
-$plugin->version   = 2026111900;      // YYYYMMDDXX.
-$plugin->requires  = 2026100200;      // Moodle version requirement.
+$plugin->version   = 2026112900;      // YYYYMMDDXX.
+$plugin->requires  = 2024100711;      // Moodle version requirement.
 $plugin->maturity  = MATURITY_BETA;
-$plugin->release   = 'v0.4';
+$plugin->release   = 'v0.5 (2026112900)';
