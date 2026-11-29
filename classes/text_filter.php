@@ -43,6 +43,18 @@ class text_filter extends \core_filters\text_filter {
     protected $peertubesources = [];
 
     /**
+     * Media width
+     * @var int
+     */
+    protected $mediawidth = 0;
+
+    /**
+     * Media height
+     * @var int
+     */
+    protected $mediaheight = 0;
+
+    /**
      * Filters the text and replaces PeerTube links from allowed sources with iFrames via Mustache.
      *
      * @param string $text The text to be filtered.
@@ -51,6 +63,11 @@ class text_filter extends \core_filters\text_filter {
      */
     #[\Override]
     public function filter($text, array $options = []) {
+        global $CFG;
+
+        $this->mediawidth = $CFG->media_default_width ?? 640;
+        $this->mediaheight = $CFG->media_default_height ?? 360;
+
         // Process only valid strings.
         if (!is_string($text) || $text === '') {
             return ''; // Return only strings!
@@ -72,16 +89,38 @@ class text_filter extends \core_filters\text_filter {
             return $text;
         }
 
+        // Save the tags we are going to ignore as well as the text inside them.
+        // Ignored tags are <nolink></nolink> and <span class="nolink"></span>.
+        $filterignoretagsopen  = ['<nolink>', '<span[^>]+?class="nolink"[^>]*?>'];
+        $filterignoretagsclose = ['</nolink>', '</span>'];
+        $ignoretags = [];
+        // All ignored tags will be replaced by a unique pattern and stored in $ignoretags.
+        filter_save_ignore_tags($text, $filterignoretagsopen, $filterignoretagsclose, $ignoretags);
+
+        // Get the sources, we want to replace.
         $this->peertubesources = $sources;
 
+        // Get the regex pattern to replace the sources.
         $pattern = $this->get_replace_pattern($sources);
-        // Replace the found urls by using the pattern and the "replace_callback" method.
-        $newtext = preg_replace_callback($pattern, [$this, 'replace_callback'], $text);
 
-        if ($newtext === null) {
-            return $text;
+        // Split the text in parts of text nodes and html anchor tags.
+        $parts = preg_split('#(<a\b[^>]*>.*?</a>|<[^>]*>)#is', $text, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY);
+        foreach ($parts as $i => $part) {
+            if (preg_match('#^<a\b#i', $part)) {
+                // Replace href in an anchor.
+                $parts[$i] = preg_replace_callback($pattern['anchorpattern'], [$this, 'replace_callback'], $part);
+            } else if ($part[0] !== '<') {
+                // Replace the full text node.
+                $parts[$i] = preg_replace_callback($pattern['rawurlpattern'], [$this, 'replace_callback'], $part);
+            }
         }
+        $newtext = implode('', $parts);
 
+        // Now put back the stored ignoretags.
+        if (!empty($ignoretags)) {
+            $ignoretags = array_reverse($ignoretags); // Reversed so "progressive" str_replace() will solve some nesting problems.
+            $newtext = str_replace(array_keys($ignoretags), $ignoretags, $newtext);
+        }
         return $newtext;
     }
 
@@ -103,7 +142,7 @@ class text_filter extends \core_filters\text_filter {
         if (empty($sources)) {
             return null;
         }
-        return array_map('strtolower', $sources);
+        return array_map(fn($source) => strtolower(rtrim($source, '/')), $sources);
     }
 
     /**
@@ -113,14 +152,13 @@ class text_filter extends \core_filters\text_filter {
      * The pattern matches either full <a> HTML tags containing the URL or raw URLs.
      *
      * @param array $sources Array of allowed PeerTube instance domains (without protocol)
-     * @return string The regex pattern string to match PeerTube video URLs
+     * @return string[] The regex pattern strings to match PeerTube video URLs in anchors or text nodes.
      */
-    protected function get_replace_pattern(array $sources): string {
+    protected function get_replace_pattern(array $sources): array {
         // Dynamically create the regex pattern based on settings.
         $escapedsources = array_map(function ($source) {
-            // If the settings value is defined by cli there could be wrong sources with "/" at the end.
-            // So we trim the trailing slash and escape the string for regex.
-            return preg_quote(rtrim($source, '/'), '#');
+            // We escape the string for regex.
+            return preg_quote($source, '#');
         }, $sources);
 
         $sourcesregex = implode('|', $escapedsources);
@@ -128,8 +166,10 @@ class text_filter extends \core_filters\text_filter {
         // Pattern matches:
         // 1. Complete <a ... href=".../w/ID">...</a> tags (Group 1 = Host, Group 2 = ID).
         // 2. Raw URLs (Group 3 = Host, Group 4 = ID, Group 5 = Query params).
-        return '#<a\b[^>]*href=["\']?(' . $sourcesregex . ')/w/([A-Za-z0-9_-]+)[^"\']*["\']?[^>]*>.*?</a>|'
-        . '(' . $sourcesregex . ')/w/([A-Za-z0-9_-]+)(\?[^<\s"]*)?#is';
+        return [
+            'anchorpattern' => '#<a\b[^>]*href=["\']?(' . $sourcesregex . ')/w/([A-Za-z0-9_-]+)[^"\']*["\']?[^>]*>.*?</a>#is',
+            'rawurlpattern' => '#(' . $sourcesregex . ')/w/([A-Za-z0-9_-]+)(\?[^<\s"]*)?#is',
+        ];
     }
 
     /**
@@ -168,8 +208,12 @@ class text_filter extends \core_filters\text_filter {
      * @param array $data
      * @return bool|string
      */
-    protected function get_html_from_template(array $data): string {
+    protected function get_html_from_template(array $data): bool|string {
         global $OUTPUT;
+
+        // Add height and width to $data.
+        $data['width'] = $this->mediawidth;
+        $data['height'] = $this->mediaheight;
 
         // Render template ('filter_peertube' is the component, 'embed' is the template name).
         return $OUTPUT->render_from_template('filter_peertube/embed', $data);

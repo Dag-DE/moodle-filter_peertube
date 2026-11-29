@@ -1,3 +1,5 @@
+[![MDL Shield](https://img.shields.io/endpoint?url=https%3A%2F%2Fmdlshield.com%2Fapi%2Fbadge%2Fpublisher%2Fmoodle-guide%2Ffilter_peertube)](https://mdlshield.com/reviews/publisher/moodle-guide/filter_peertube)
+
 # PeerTube filter for Moodle
 
 This Moodle text filter automatically replaces PeerTube video links from **allowed

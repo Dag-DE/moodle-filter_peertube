@@ -34,7 +34,7 @@ final class text_filter_test extends \advanced_testcase {
      */
     protected const VALID_URLS = [
         'https://example1.com',
-        'https://example2.com',
+        'https://example2.com/',
     ];
 
     /**
@@ -66,8 +66,9 @@ final class text_filter_test extends \advanced_testcase {
      * @return array
      */
     public static function get_replace_peertube_urls_test_cases(): array {
+        $validurls = array_map(fn($source) => strtolower(rtrim($source, '/')), static::VALID_URLS);
         $testcases = [];
-        foreach (static::VALID_URLS as $url) {
+        foreach ($validurls as $url) {
             $texts = [
                 // Bare URL in plain text.
                 'Watch ' . $url . '/w/abc123 now'
@@ -107,6 +108,24 @@ final class text_filter_test extends \advanced_testcase {
                 // Evil substring.
                 '<a href="' . $url . '.evildomain.com/w/abc">link</a>'
                     => '<a href="' . $url . '.evildomain.com/w/abc">link</a>',
+                // URL as param of another url.
+                '<a href="' . static::INVALID_URL . '?u=' . $url . '/w/abc">link</a>'
+                    => '<a href="' . static::INVALID_URL . '?u=' . $url . '/w/abc">link</a>',
+                // URL as alt-attribute in an image.
+                '<img src="' . static::INVALID_URL . '" alt="' . $url . '/w/abc">link</a>'
+                    => '<img src="' . static::INVALID_URL . '" alt="' . $url . '/w/abc">link</a>',
+                // URL in anchor tag wraped in nolink span.
+                '<span class="nolink"><a href="' . $url . '/w/abc123">Watch this video</a></span>'
+                    => '<span class="nolink"><a href="' . $url . '/w/abc123">Watch this video</a></span>',
+                // URL in anchor tag wraped in nolink span including a line break.
+                "<span\n class=\"nolink\">\n<a href=\"" . $url . '/w/abc123">Watch this video</a></span>'
+                    => "<span\n class=\"nolink\">\n<a href=\"" . $url . '/w/abc123">Watch this video</a></span>',
+                // URL in anchor tag wraped in nolink tag.
+                '<nolink><a href="' . $url . '/w/abc123">Watch this video</a></nolink>'
+                    => '<nolink><a href="' . $url . '/w/abc123">Watch this video</a></nolink>',
+                // URL in anchor tag wraped in nolink tag including line breaks.
+                '<nolink>' . "\n" . '<a href="' . $url . '/w/abc123">' . "\n" . 'Watch this video</a>' . "\n" . '</nolink>'
+                    => '<nolink>' . "\n" . '<a href="' . $url . '/w/abc123">' . "\n" . 'Watch this video</a>' . "\n" . '</nolink>',
             ];
             $testcases += $texts;
         }
