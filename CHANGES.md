@@ -4,6 +4,10 @@ moodle-filter_peertube
 Changes
 -------
 
+### v0.6
+
+* Fix: coding style in version.php
+
 ### v0.5
 
 * Fix: URLs inside HTML attributes are replaced, producing broken markup

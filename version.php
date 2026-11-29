@@ -23,10 +23,11 @@
  * @author     Andreas Grabs <moodle@grabs-edv.de>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
 defined('MOODLE_INTERNAL') || die;
 
 $plugin->component = 'filter_peertube';
 $plugin->version   = 2026112900;      // YYYYMMDDXX.
 $plugin->requires  = 2024100711;      // Moodle version requirement.
 $plugin->maturity  = MATURITY_BETA;
-$plugin->release   = 'v0.5 (2026112900)';
+$plugin->release   = 'v0.6 (2026112900)';
